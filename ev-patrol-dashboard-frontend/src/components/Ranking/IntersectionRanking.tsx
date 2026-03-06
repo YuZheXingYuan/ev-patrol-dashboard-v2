@@ -6,7 +6,6 @@ import { Card, List, Select } from 'antd';
 import { WarningOutlined } from '@ant-design/icons';
 import { useDashboardStore } from '../../stores/dashboardStore';
 import apiService from '../../services/api';
-import type { RankingItem } from '../../types';
 
 const { Option } = Select;
 
@@ -20,14 +19,14 @@ interface IntersectionRankingItem {
 }
 
 const IntersectionRanking: React.FC = () => {
-  const { setSelectedStreet, setSelectedIntersection } = useDashboardStore();
+  const { setSelectedStreet, setSelectedIntersection, dateRange } = useDashboardStore();
   const [rankings, setRankings] = useState<IntersectionRankingItem[]>([]);
   const [metric, setMetric] = useState<string>('total');
   const [loading, setLoading] = useState(false);
   
   useEffect(() => {
     loadRankings();
-  }, [metric]);
+  }, [metric, dateRange]);
   
   const loadRankings = async () => {
     setLoading(true);
@@ -36,6 +35,8 @@ const IntersectionRanking: React.FC = () => {
         type: 'intersection',
         metric: metric,
         limit: 10,
+        startDate: dateRange.startDate,
+        endDate: dateRange.endDate,
       });
       
       if (response.code === 200) {
@@ -50,7 +51,6 @@ const IntersectionRanking: React.FC = () => {
   
   const handleIntersectionClick = (item: IntersectionRankingItem) => {
     setSelectedStreet(item.street);
-    // 这里应该传递 intersection id，但当前数据结构没有，暂时用 rank 代替
     setSelectedIntersection(item.rank);
   };
   
@@ -86,9 +86,6 @@ const IntersectionRanking: React.FC = () => {
               cursor: 'pointer',
               padding: '8px 12px',
               borderBottom: '1px solid #f0f0f0',
-              ':hover': {
-                backgroundColor: '#f5f5f5',
-              },
             }}
           >
             <List.Item.Meta

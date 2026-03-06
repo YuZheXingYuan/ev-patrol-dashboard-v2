@@ -40,6 +40,68 @@
   font-family: 'Courier New', monospace;
 }
 
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.header-right .ant-radio-group {
+  background: rgba(255,255,255,0.1);
+  border-radius: 6px;
+}
+
+.header-right .ant-radio-button-wrapper {
+  color: rgba(255,255,255,0.85);
+  border-color: transparent;
+}
+
+.header-right .ant-radio-button-wrapper:hover {
+  color: white;
+}
+
+.header-right .ant-radio-button-wrapper-checked {
+  background: #1890ff;
+  color: white;
+  border-color: #1890ff;
+}
+
+.header-right .ant-picker {
+  background: rgba(255,255,255,0.1);
+  border-color: rgba(255,255,255,0.3);
+}
+
+.header-right .ant-picker-input > input {
+  color: white;
+}
+
+.header-right .ant-picker-separator,
+.header-right .ant-picker-suffix {
+  color: rgba(255,255,255,0.6);
+}
+
+.view-mode-switch {
+  background: rgba(255,255,255,0.1);
+  border-radius: 6px;
+}
+
+.view-mode-switch .ant-radio-button-wrapper {
+  color: rgba(255,255,255,0.85);
+  border-color: transparent;
+  padding: 0 12px;
+}
+
+.view-mode-switch .ant-radio-button-wrapper:hover {
+  color: white;
+  background: rgba(255,255,255,0.1);
+}
+
+.view-mode-switch .ant-radio-button-wrapper-checked {
+  background: #1890ff;
+  color: white;
+  border-color: #1890ff;
+}
+
 /* 内容区域 */
 .dashboard-content {
   flex: 1;

@@ -2,7 +2,7 @@
  * 街道排名榜单组件
  */
 import React, { useEffect, useState } from 'react';
-import { Card, List, Select, Progress } from 'antd';
+import { Card, List, Select } from 'antd';
 import { TrophyOutlined } from '@ant-design/icons';
 import { useDashboardStore } from '../../stores/dashboardStore';
 import apiService from '../../services/api';
@@ -10,22 +10,15 @@ import type { MetricType, RankingItem } from '../../types';
 
 const { Option } = Select;
 
-interface RankingItem {
-  rank: number;
-  name: string;
-  value: number | string;
-  trend?: string;
-}
-
 const StreetRanking: React.FC = () => {
-  const { setSelectedStreet, setActiveMetric } = useDashboardStore();
+  const { setSelectedStreet, dateRange } = useDashboardStore();
   const [rankings, setRankings] = useState<RankingItem[]>([]);
   const [metric, setMetric] = useState<MetricType>('totalViolationRate');
   const [loading, setLoading] = useState(false);
   
   useEffect(() => {
     loadRankings();
-  }, [metric]);
+  }, [metric, dateRange]);
   
   const loadRankings = async () => {
     setLoading(true);
@@ -41,6 +34,8 @@ const StreetRanking: React.FC = () => {
         type: 'street',
         metric: metricMap[metric],
         limit: 10,
+        startDate: dateRange.startDate,
+        endDate: dateRange.endDate,
       });
       
       if (response.code === 200) {
@@ -63,11 +58,6 @@ const StreetRanking: React.FC = () => {
     if (rank <= 6) return '#FF8C00';
     if (rank <= 8) return '#FFD700';
     return '#FFFFE0';
-  };
-  
-  const getMaxValue = () => {
-    if (rankings.length === 0) return 100;
-    return Math.max(...rankings.map(r => Number(r.value) || 0));
   };
   
   return (

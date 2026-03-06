@@ -1,199 +1,177 @@
 /**
- * 地图组件
+ * 地图组件 - 使用 Leaflet
  */
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import 'leaflet.heat';
 import { useDashboardStore } from '../../stores/dashboardStore';
+import type { Intersection } from '../../types';
 import './Map.css';
 
 const MapComponent: React.FC = () => {
-  const mapRef = useRef<L.Map | null>(null);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.Layer | null>(null);
-  const { activeLayer, activeMetric, intersections, setActiveLayer } = useDashboardStore();
+  const markersRef = useRef<L.Marker[]>([]);
+  
+  const { intersections, activeLayer, activeMetric, dateRange } = useDashboardStore();
   
   useEffect(() => {
-    // 初始化地图
-    if (!mapRef.current) {
-      mapRef.current = L.map('map-container', {
-        zoomControl: false,
-        attributionControl: true,
-      }).setView([22.621563, 113.874075], 11);
-      
-      // 添加缩放控制到右下角
-      L.control.zoom({
-        position: 'bottomright'
-      }).addTo(mapRef.current);
-      
-      // 添加底图（使用高德地图 - 中国区域更稳定）
-      L.tileLayer('https://webrd01.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
-        attribution: '© 高德地图',
-        maxZoom: 18,
-        minZoom: 3,
-        subdomains: ['1', '2', '3', '4'],
-      }).addTo(mapRef.current);
-      
-      // 加载示例数据
-      loadSampleData();
-    }
+    if (!mapRef.current || mapInstanceRef.current) return;
+    
+    const map = L.map(mapRef.current, {
+      center: [22.55, 113.9],
+      zoom: 12,
+      zoomControl: true
+    });
+    
+    L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+      subdomains: ['1', '2', '3', '4'],
+      maxZoom: 18,
+      attribution: '© 高德地图'
+    }).addTo(map);
+    
+    mapInstanceRef.current = map;
     
     return () => {
-      if (mapRef.current) {
-        mapRef.current.remove();
-        mapRef.current = null;
-      }
+      map.remove();
+      mapInstanceRef.current = null;
     };
   }, []);
   
   useEffect(() => {
-    if (mapRef.current && intersections.length > 0) {
-      renderLayer();
-    }
-  }, [activeLayer, activeMetric, intersections]);
-  
-  const loadSampleData = () => {
-    // 模拟路口数据
-    const sampleData = [
-      {
-        id: 1,
-        street_area: '福海街道',
-        intersection_name: '福海路 - 福海路',
-        longitude: 113.8868,
-        latitude: 22.6215,
-        identified_vehicles: 1234567,
-        red_light_violations: 7811,
-        no_helmet_person_count: 216999,
-        metrics: {
-          total_violation_rate: 18.21,
-          red_light_violation_rate: 0.63,
-          no_helmet_violation_rate: 17.58,
-        },
-      },
-      {
-        id: 2,
-        street_area: '松岗街道',
-        intersection_name: '松明大道 - 松明大道',
-        longitude: 113.83,
-        latitude: 22.71,
-        identified_vehicles: 987654,
-        red_light_violations: 4661,
-        no_helmet_person_count: 145814,
-        metrics: {
-          total_violation_rate: 15.23,
-          red_light_violation_rate: 0.47,
-          no_helmet_violation_rate: 14.76,
-        },
-      },
-    ];
+    if (!mapInstanceRef.current) return;
     
-    useDashboardStore.getState().setIntersections(sampleData);
-  };
-  
-  const renderLayer = () => {
-    if (!mapRef.current) return;
-    
-    // 清除旧图层
-    if (layerRef.current) {
-      mapRef.current.removeLayer(layerRef.current);
-    }
+    clearLayers();
     
     if (activeLayer === 'scatter') {
       renderScatterLayer();
     } else if (activeLayer === 'heatmap') {
       renderHeatmapLayer();
     }
+  }, [intersections, activeLayer, activeMetric]);
+  
+  const clearLayers = () => {
+    if (layerRef.current) {
+      mapInstanceRef.current?.removeLayer(layerRef.current);
+      layerRef.current = null;
+    }
+    markersRef.current.forEach(marker => {
+      marker.remove();
+    });
+    markersRef.current = [];
+  };
+  
+  const getMetricValue = (point: Intersection): number => {
+    switch (activeMetric) {
+      case 'totalVehicles':
+        return point.identifiedVehicles;
+      case 'totalViolationRate':
+        return point.totalViolationRate || 0;
+      case 'redLightRate':
+        return point.redLightRate || 0;
+      case 'noHelmetRate':
+        return point.noHelmetRate || 0;
+      default:
+        return point.totalViolationRate || 0;
+    }
   };
   
   const renderScatterLayer = () => {
-    if (!mapRef.current) return;
-    
-    const markers = L.layerGroup();
+    const map = mapInstanceRef.current;
+    if (!map || intersections.length === 0) return;
     
     intersections.forEach(point => {
       const value = getMetricValue(point);
-      const color = getColorByValue(value);
-      const radius = getRadiusByValue(value);
+      const radius = Math.max(5, Math.min(20, value / 5));
+      
+      let color = '#52c41a';
+      if (value > 25) color = '#f5222d';
+      else if (value > 15) color = '#fa8c16';
+      else if (value > 5) color = '#faad14';
       
       const marker = L.circleMarker([point.latitude, point.longitude], {
-        radius: radius,
+        radius,
         fillColor: color,
         color: '#fff',
         weight: 1,
         opacity: 1,
-        fillOpacity: 0.8,
+        fillOpacity: 0.8
       });
       
       marker.bindPopup(`
-        <div>
-          <strong>${point.intersection_name}</strong><br/>
-          街道：${point.street_area}<br/>
-          识别车辆：${point.identified_vehicles?.toLocaleString()}<br/>
-          闯红灯：${point.red_light_violations?.toLocaleString()}<br/>
-          未戴头盔：${point.no_helmet_person_count?.toLocaleString()}
+        <div style="min-width: 150px;">
+          <h4 style="margin: 0 0 8px 0; font-size: 14px;">${point.intersectionName}</h4>
+          <p style="margin: 0; color: #666; font-size: 12px;">街道: ${point.streetArea}</p>
+          <p style="margin: 4px 0; font-size: 12px;">识别车辆: ${point.identifiedVehicles.toLocaleString()}</p>
+          <p style="margin: 4px 0; font-size: 12px; color: #f5222d;">闯红灯: ${point.redLightViolations.toLocaleString()}</p>
+          <p style="margin: 4px 0; font-size: 12px; color: #722ed1;">未戴头盔: ${point.noHelmetPersonCount.toLocaleString()}</p>
+          <p style="margin: 4px 0; font-size: 12px; font-weight: bold;">违章率: ${point.totalViolationRate?.toFixed(2) || 0}%</p>
         </div>
       `);
       
-      markers.addLayer(marker);
+      marker.addTo(map);
+      markersRef.current.push(marker);
     });
-    
-    markers.addTo(mapRef.current);
-    layerRef.current = markers;
   };
   
   const renderHeatmapLayer = () => {
-    // 热力图需要 leaflet.heat 插件，这里简化处理
-    console.log('Heatmap layer - needs leaflet.heat plugin');
-  };
-  
-  const getMetricValue = (point: any): number => {
-    switch (activeMetric) {
-      case 'totalVehicles':
-        return point.identified_vehicles || 0;
-      case 'redLightRate':
-        return point.metrics?.red_light_violation_rate || 0;
-      case 'noHelmetRate':
-        return point.metrics?.no_helmet_violation_rate || 0;
-      case 'totalViolationRate':
-      default:
-        return point.metrics?.total_violation_rate || 0;
-    }
-  };
-  
-  const getColorByValue = (value: number): string => {
-    if (value <= 5) return '#4169E1';  // 蓝色
-    if (value <= 10) return '#32CD32'; // 浅绿
-    if (value <= 15) return '#FFD700'; // 黄色
-    if (value <= 20) return '#FF8C00'; // 橙色
-    return '#DC143C';                   // 深红
-  };
-  
-  const getRadiusByValue = (value: number): number => {
-    if (value <= 5) return 10;
-    if (value <= 10) return 15;
-    if (value <= 15) return 20;
-    if (value <= 20) return 25;
-    return 30;
+    const map = mapInstanceRef.current;
+    if (!map || intersections.length === 0) return;
+    
+    const maxValue = Math.max(...intersections.map(p => getMetricValue(p)));
+    const normalizeValue = maxValue > 0 ? maxValue : 1;
+    
+    const heatData: Array<[number, number, number]> = intersections.map(point => {
+      const value = getMetricValue(point);
+      const intensity = value / normalizeValue;
+      return [
+        point.latitude,
+        point.longitude,
+        intensity
+      ];
+    });
+    
+    const heat = (L as any).heatLayer(heatData, {
+      radius: 25,
+      blur: 15,
+      maxZoom: 17,
+      max: 1,
+      minOpacity: 0.3,
+      gradient: {
+        0.2: '#4169E1',
+        0.4: '#32CD32',
+        0.6: '#FFD700',
+        0.8: '#FF8C00',
+        1.0: '#DC143C'
+      }
+    });
+    
+    heat.addTo(map);
+    layerRef.current = heat;
   };
   
   return (
-    <div className="map-container-wrapper">
-      <div id="map-container" />
-      
-      {/* 图层控制 */}
-      <div className="map-controls">
-        <div className="control-group">
-          <button
-            className={activeLayer === 'scatter' ? 'active' : ''}
-            onClick={() => setActiveLayer('scatter')}
-          >
-            散点图
-          </button>
-          <button
-            className={activeLayer === 'heatmap' ? 'active' : ''}
-            onClick={() => setActiveLayer('heatmap')}
-          >
-            热力图
-          </button>
+    <div className="map-container">
+      <div ref={mapRef} className="map" />
+      <div className="map-legend">
+        <div className="legend-title">违章率图例</div>
+        <div className="legend-item">
+          <span className="legend-color" style={{ backgroundColor: '#52c41a' }}></span>
+          <span>0-5%</span>
+        </div>
+        <div className="legend-item">
+          <span className="legend-color" style={{ backgroundColor: '#faad14' }}></span>
+          <span>5-15%</span>
+        </div>
+        <div className="legend-item">
+          <span className="legend-color" style={{ backgroundColor: '#fa8c16' }}></span>
+          <span>15-25%</span>
+        </div>
+        <div className="legend-item">
+          <span className="legend-color" style={{ backgroundColor: '#f5222d' }}></span>
+          <span>&gt;25%</span>
         </div>
       </div>
     </div>

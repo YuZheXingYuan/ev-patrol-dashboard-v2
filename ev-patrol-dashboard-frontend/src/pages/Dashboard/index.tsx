@@ -2,20 +2,27 @@
  * 主页面 - PC 端 1920×1080 优化版
  */
 import React, { useState, useEffect } from 'react';
-import { Layout } from 'antd';
+import { Layout, Radio } from 'antd';
+import { DashboardOutlined, LineChartOutlined } from '@ant-design/icons';
 import KPIContainer from '../../components/KPI';
 import StreetRanking from '../../components/Ranking/StreetRanking';
 import IntersectionRanking from '../../components/Ranking/IntersectionRanking';
 import MapComponent from '../../components/Map/MapComponent';
+import DateFilter from '../../components/DateFilter';
+import StreetTrend from '../../components/Trend/StreetTrend';
+import IntersectionTrend from '../../components/Trend/IntersectionTrend';
+import { useDashboardStore } from '../../stores/dashboardStore';
 import './Dashboard.css';
 
 const { Header, Content } = Layout;
 
 const Dashboard: React.FC = () => {
   const [currentTime, setCurrentTime] = useState('');
+  const { fetchAllData, viewMode, setViewMode } = useDashboardStore();
 
   useEffect(() => {
-    // 更新实时时间
+    fetchAllData();
+    
     const updateTime = () => {
       const now = new Date();
       setCurrentTime(now.toLocaleString('zh-CN', {
@@ -32,36 +39,48 @@ const Dashboard: React.FC = () => {
     updateTime();
     const timer = setInterval(updateTime, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [fetchAllData]);
 
   return (
     <Layout className="dashboard-layout">
       <Header className="dashboard-header">
         <h1 className="header-title">宝安区电动车视频 AI 巡查可视化平台</h1>
-        <div className="header-time">{currentTime}</div>
+        <div className="header-right">
+          <Radio.Group
+            value={viewMode}
+            onChange={(e) => setViewMode(e.target.value)}
+            buttonStyle="solid"
+            size="small"
+            className="view-mode-switch"
+          >
+            <Radio.Button value="dashboard">
+              <DashboardOutlined /> 数据看板
+            </Radio.Button>
+            <Radio.Button value="trend">
+              <LineChartOutlined /> 趋势分析
+            </Radio.Button>
+          </Radio.Group>
+          <DateFilter />
+          <div className="header-time">{currentTime}</div>
+        </div>
       </Header>
       
       <Content className="dashboard-content">
-        {/* KPI 指标卡 */}
         <div className="kpi-section">
           <KPIContainer />
         </div>
         
-        {/* 主内容区：三栏布局 */}
         <div className="main-section">
-          {/* 左侧：街道排名 */}
           <div className="left-panel">
-            <StreetRanking />
+            {viewMode === 'dashboard' ? <StreetRanking /> : <StreetTrend />}
           </div>
           
-          {/* 中间：地图 */}
           <div className="map-panel">
             <MapComponent />
           </div>
           
-          {/* 右侧：路口 TOP10 */}
           <div className="right-panel">
-            <IntersectionRanking />
+            {viewMode === 'dashboard' ? <IntersectionRanking /> : <IntersectionTrend />}
           </div>
         </div>
       </Content>

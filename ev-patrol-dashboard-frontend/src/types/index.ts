@@ -32,6 +32,9 @@ export interface Intersection {
   redLightViolations: number;
   noHelmetPersonCount: number;
   days: number;
+  totalViolationRate: number;
+  redLightRate: number;
+  noHelmetRate: number;
 }
 
 // 街道统计类型
@@ -52,6 +55,7 @@ export interface RankingItem {
   name: string;
   value: number;
   rate?: number;
+  trend?: string;
 }
 
 // 时间趋势类型
@@ -73,3 +77,26 @@ export type RankingMetric = 'totalViolationRate' | 'redLightRate' | 'noHelmetRat
 
 // 路口排名指标类型
 export type IntersectionMetric = 'total' | 'red_light' | 'no_helmet';
+
+// 时间范围类型
+export interface DateRange {
+  startDate: string;
+  endDate: string;
+}
+
+// 快捷时间选项
+export type QuickDateOption = '7days' | '30days' | 'custom';
+
+// 周趋势数据类型
+export interface WeeklyTrendData {
+  week: string;
+  startDate: string;
+  endDate: string;
+  totalVehicles: number;
+  totalViolationRate: number;
+  redLightRate: number;
+  noHelmetRate: number;
+}
+
+// 视图模式类型
+export type ViewMode = 'dashboard' | 'trend';

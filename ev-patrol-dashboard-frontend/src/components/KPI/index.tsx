@@ -6,15 +6,14 @@ import { Row, Col } from 'antd';
 import { CarOutlined, WarningOutlined, RedEnvelopeOutlined, SafetyOutlined } from '@ant-design/icons';
 import KPICard from './KPICard';
 import { useDashboardStore } from '../../stores/dashboardStore';
-import apiService from '../../services/api';
 import type { MetricType } from '../../types';
 
 const KPIContainer: React.FC = () => {
-  const { metrics, setActiveMetric, setActiveLayer, fetchMetrics } = useDashboardStore();
+  const { metrics, setActiveMetric, setActiveLayer, fetchMetrics, dateRange } = useDashboardStore();
   
   useEffect(() => {
-    fetchMetrics();
-  }, []);
+    fetchMetrics(dateRange);
+  }, [dateRange, fetchMetrics]);
   
   const handleCardClick = (metric: MetricType, layer: 'scatter' | 'heatmap') => {
     setActiveMetric(metric);
@@ -29,10 +28,9 @@ const KPIContainer: React.FC = () => {
     <Row gutter={[16, 16]}>
       <Col xs={24} sm={12} md={6}>
         <KPICard
-          title="今日监测车辆"
+          title="监测车辆"
           value={metrics.totalVehicles}
           suffix="辆"
-          trend={12}
           icon={<CarOutlined />}
           color="#1890FF"
           onClick={() => handleCardClick('totalVehicles', 'scatter')}
@@ -43,7 +41,6 @@ const KPIContainer: React.FC = () => {
           title="违法总数"
           value={metrics.totalViolations}
           suffix="次"
-          trend={8}
           icon={<WarningOutlined />}
           color="#FA8C16"
           onClick={() => handleCardClick('totalViolationRate', 'scatter')}
@@ -54,7 +51,6 @@ const KPIContainer: React.FC = () => {
           title="闯红灯"
           value={metrics.redLightViolations}
           suffix="次"
-          trend={-5}
           icon={<RedEnvelopeOutlined />}
           color="#F5222D"
           onClick={() => handleCardClick('redLightRate', 'scatter')}
@@ -65,7 +61,6 @@ const KPIContainer: React.FC = () => {
           title="未戴头盔"
           value={metrics.noHelmetViolations}
           suffix="人次"
-          trend={15}
           icon={<SafetyOutlined />}
           color="#722ED1"
           onClick={() => handleCardClick('noHelmetRate', 'scatter')}

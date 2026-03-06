@@ -156,10 +156,17 @@ class DataService:
             'vehicles': values_vehicles
         }
     
-    def get_rankings(self, ranking_type: str = 'street', metric: str = 'total', limit: int = 10) -> List[Dict]:
+    def get_rankings(
+        self, 
+        ranking_type: str = 'street', 
+        metric: str = 'total', 
+        limit: int = 10,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None
+    ) -> List[Dict]:
         """获取排名数据"""
         if ranking_type == 'street':
-            stats = self.get_street_stats()
+            stats = self.get_street_stats(start_date=start_date, end_date=end_date)
             
             # 根据指标排序
             if metric == 'red_light':
@@ -177,13 +184,13 @@ class DataService:
                         item['total_no_helmet'] if metric == 'no_helmet' else 
                         item['metrics']['total_violation_rate']
                     ),
-                    'trend': '+0%'  # 临时数据
+                    'trend': '+0%'
                 }
                 for i, item in enumerate(stats[:limit])
             ]
         
         elif ranking_type == 'intersection':
-            intersections = self.get_intersections()
+            intersections = self.get_intersections(start_date=start_date, end_date=end_date)
             
             if metric == 'red_light':
                 intersections.sort(key=lambda x: x['red_light_violations'], reverse=True)
@@ -239,3 +246,139 @@ class DataService:
             'no_helmet_rate': round((result.no_helmet or 0) / total_vehicles * 100, 2),
             'total_violation_rate': round(total_violations / total_vehicles * 100, 2)
         }
+    
+    def get_intersection_weekly_trends(
+        self,
+        intersection_name: str,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None
+    ) -> List[Dict]:
+        """获取路口周趋势数据"""
+        from datetime import datetime, timedelta
+        
+        query = self.db.query(
+            PatrolStatistics.statistics_date,
+            PatrolStatistics.identified_vehicles,
+            PatrolStatistics.red_light_violations,
+            PatrolStatistics.no_helmet_person_count
+        ).filter(
+            PatrolStatistics.intersection_name == intersection_name
+        )
+        
+        if start_date and end_date:
+            query = query.filter(
+                and_(
+                    PatrolStatistics.statistics_date >= start_date,
+                    PatrolStatistics.statistics_date <= end_date
+                )
+            )
+        
+        query = query.order_by(PatrolStatistics.statistics_date)
+        
+        results = query.all()
+        
+        weekly_data = {}
+        for row in results:
+            date = datetime.strptime(row.statistics_date, '%Y-%m-%d') if isinstance(row.statistics_date, str) else row.statistics_date
+            iso_calendar = date.isocalendar()
+            week_key = f"{iso_calendar[0]}-W{iso_calendar[1]:02d}"
+            
+            if week_key not in weekly_data:
+                week_start = date - timedelta(days=date.weekday())
+                week_end = week_start + timedelta(days=6)
+                weekly_data[week_key] = {
+                    'week': week_key,
+                    'startDate': week_start.strftime('%Y-%m-%d'),
+                    'endDate': week_end.strftime('%Y-%m-%d'),
+                    'totalVehicles': 0,
+                    'redLightViolations': 0,
+                    'noHelmetCount': 0
+                }
+            
+            weekly_data[week_key]['totalVehicles'] += row.identified_vehicles or 0
+            weekly_data[week_key]['redLightViolations'] += row.red_light_violations or 0
+            weekly_data[week_key]['noHelmetCount'] += row.no_helmet_person_count or 0
+        
+        trends = []
+        for week_key in sorted(weekly_data.keys()):
+            data = weekly_data[week_key]
+            vehicles = data['totalVehicles'] or 1
+            trends.append({
+                'week': data['week'],
+                'startDate': data['startDate'],
+                'endDate': data['endDate'],
+                'totalVehicles': data['totalVehicles'],
+                'totalViolationRate': round((data['redLightViolations'] + data['noHelmetCount']) / vehicles * 100, 2),
+                'redLightRate': round(data['redLightViolations'] / vehicles * 100, 2),
+                'noHelmetRate': round(data['noHelmetCount'] / vehicles * 100, 2)
+            })
+        
+        return trends
+    
+    def get_street_weekly_trends(
+        self,
+        street_area: str,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None
+    ) -> List[Dict]:
+        """获取街道周趋势数据"""
+        from datetime import datetime, timedelta
+        
+        query = self.db.query(
+            PatrolStatistics.statistics_date,
+            PatrolStatistics.identified_vehicles,
+            PatrolStatistics.red_light_violations,
+            PatrolStatistics.no_helmet_person_count
+        ).filter(
+            PatrolStatistics.street_area == street_area
+        )
+        
+        if start_date and end_date:
+            query = query.filter(
+                and_(
+                    PatrolStatistics.statistics_date >= start_date,
+                    PatrolStatistics.statistics_date <= end_date
+                )
+            )
+        
+        query = query.order_by(PatrolStatistics.statistics_date)
+        
+        results = query.all()
+        
+        weekly_data = {}
+        for row in results:
+            date = datetime.strptime(row.statistics_date, '%Y-%m-%d') if isinstance(row.statistics_date, str) else row.statistics_date
+            iso_calendar = date.isocalendar()
+            week_key = f"{iso_calendar[0]}-W{iso_calendar[1]:02d}"
+            
+            if week_key not in weekly_data:
+                week_start = date - timedelta(days=date.weekday())
+                week_end = week_start + timedelta(days=6)
+                weekly_data[week_key] = {
+                    'week': week_key,
+                    'startDate': week_start.strftime('%Y-%m-%d'),
+                    'endDate': week_end.strftime('%Y-%m-%d'),
+                    'totalVehicles': 0,
+                    'redLightViolations': 0,
+                    'noHelmetCount': 0
+                }
+            
+            weekly_data[week_key]['totalVehicles'] += row.identified_vehicles or 0
+            weekly_data[week_key]['redLightViolations'] += row.red_light_violations or 0
+            weekly_data[week_key]['noHelmetCount'] += row.no_helmet_person_count or 0
+        
+        trends = []
+        for week_key in sorted(weekly_data.keys()):
+            data = weekly_data[week_key]
+            vehicles = data['totalVehicles'] or 1
+            trends.append({
+                'week': data['week'],
+                'startDate': data['startDate'],
+                'endDate': data['endDate'],
+                'totalVehicles': data['totalVehicles'],
+                'totalViolationRate': round((data['redLightViolations'] + data['noHelmetCount']) / vehicles * 100, 2),
+                'redLightRate': round(data['redLightViolations'] / vehicles * 100, 2),
+                'noHelmetRate': round(data['noHelmetCount'] / vehicles * 100, 2)
+            })
+        
+        return trends
